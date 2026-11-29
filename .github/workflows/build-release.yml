@@ -1,0 +1,77 @@
+name: Gerar Instalador Windows (Seerr)
+
+on:
+  workflow_dispatch:
+    inputs:
+      seerr_version:
+        description: 'Versao ou branch do Seerr (ex: main ou v3.5.2)'
+        required: true
+        default: 'main'
+  schedule:
+    - cron: '0 4 * * 0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar scripts de empacotamento
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22 e PNPM
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g pnpm
+
+      - name: Clonar repositorio oficial do Seerr
+        shell: pwsh
+        run: |
+          $ref = "${{ github.event.inputs.seerr_version }}"
+          if ([string]::IsNullOrWhiteSpace($ref)) { $ref = "main" }
+          git clone --depth 1 --branch $ref https://github.com/seerr-team/seerr.git app_release
+
+      - name: Compilar e limpar dependencias de desenvolvimento
+        working-directory: app_release
+        shell: pwsh
+        env:
+          CYPRESS_INSTALL_BINARY: '0'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          echo "engine-strict=false" | Out-File -FilePath ".npmrc" -Encoding ascii
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm prune --prod
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue ".git", "src", "server", ".next/cache"
+
+      - name: Preparar ambiente standalone
+        shell: pwsh
+        run: |
+          Copy-Item (Get-Command node).Source -Destination "app_release\node.exe"
+          Copy-Item "tarefa_seerr.xml" -Destination "app_release\tarefa_seerr.xml"
+          $envContent = @(
+            "NODE_ENV=production"
+            "PORT=5055"
+            "CONFIG_DIRECTORY=C:\Program Files\Seerr\config"
+          )
+          $envContent | Out-File -FilePath "app_release\.env" -Encoding ascii
+
+      - name: Compilar instalador com Inno Setup
+        shell: pwsh
+        run: |
+          $pkg = Get-Content "app_release\package.json" | ConvertFrom-Json
+          $ver = $pkg.version
+          echo "APP_VERSION=$ver" >> $env:GITHUB_ENV
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$ver" "projeto_seerr.iss"
+
+      - name: Publicar Release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ env.APP_VERSION }}-win64"
+          name: "Seerr Windows 11 Standalone v${{ env.APP_VERSION }}"
+          body: "Instalador nativo automatizado do Seerr v${{ env.APP_VERSION }} para Windows 10/11 (x64)."
+          files: "Output/Instalador_Seerr_Windows11_x64_v${{ env.APP_VERSION }}.exe"
