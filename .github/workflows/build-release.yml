@@ -52,11 +52,22 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
           pnpm prune --prod
+
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
-            ".git", "src", "server", ".next/cache", ".github", ".husky", "tests", "docs"
+            ".git", "src", "server", ".next\cache", ".next\types", ".github", ".husky", "tests", "docs", "node_modules\.cache"
+
           if (Test-Path "node_modules") {
             Get-ChildItem -Path "node_modules" -Recurse -Include "*.map","*.d.ts" -ErrorAction SilentlyContinue |
               Remove-Item -Force -ErrorAction SilentlyContinue
+
+            Get-ChildItem -Path "node_modules" -Recurse -Force -ErrorAction SilentlyContinue |
+              Where-Object { $_.Attributes -band [System.IO.FileAttributes]::ReparsePoint } |
+              ForEach-Object {
+                $target = $_.Target
+                if (-not $target -or -not (Test-Path $target -ErrorAction SilentlyContinue)) {
+                  Remove-Item $_.FullName -Force -Recurse -ErrorAction SilentlyContinue
+                }
+              }
           }
 
       - name: Preparar ambiente standalone
@@ -82,15 +93,22 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
-          & $iscc "/DMyAppVersion=$ver" "projeto_seerr.iss"
+          $tempOut = "C:\seerr_out"
+          New-Item -ItemType Directory -Path $tempOut -Force | Out-Null
+          New-Item -ItemType Directory -Path "Output" -Force | Out-Null
+
+          & $iscc "/DMyAppVersion=$ver" "/O$tempOut" "projeto_seerr.iss"
           if ($LASTEXITCODE -ne 0) {
             throw "ISCC.exe falhou com codigo de saida $LASTEXITCODE"
           }
 
+          $builtExe = Join-Path $tempOut "Instalador_Seerr_Windows11_x64_v${ver}.exe"
           $outExe = "Output\Instalador_Seerr_Windows11_x64_v${ver}.exe"
-          if (-not (Test-Path $outExe)) {
-            throw "Instalador nao encontrado em $outExe"
+          if (-not (Test-Path $builtExe)) {
+            throw "Instalador nao encontrado em $builtExe"
           }
+
+          Move-Item -Path $builtExe -Destination $outExe -Force
           Get-Item $outExe | Select-Object Name, Length
 
       - name: Publicar Release no GitHub
