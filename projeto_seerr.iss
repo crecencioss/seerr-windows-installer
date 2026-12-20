@@ -24,7 +24,7 @@ Name: "{app}\config"; Permissions: everyone-full
 Type: filesandordirs; Name: "{app}\app"
 
 [Files]
-Source: "app_release\*"; DestDir: "{app}\app"; Excludes: ".git\*,.git,*.md,*.map,*.ts,*.tsx"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "app_release\*"; DestDir: "{app}\app"; Excludes: ".git\*,.git,.github\*,.husky\*,*.md,*.map,*.ts,*.tsx,*.d.ts,test\*,tests\*,__tests__\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Run]
 ; Registra a tarefa atualizada, inicia o servico e abre o navegador
