@@ -20,12 +20,19 @@ jobs:
     steps:
       - name: Baixar scripts de empacotamento
         uses: actions/checkout@v7
+        with:
+          submodules: false
 
-      - name: Configurar Node.js 22 e PNPM
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: npm install -g pnpm@10.24.0
+
+      - name: Instalar PNPM
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.24.0
+          run_install: false
 
       - name: Clonar repositorio oficial do Seerr
         shell: pwsh
@@ -47,6 +54,10 @@ jobs:
           pnpm prune --prod
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
             ".git", "src", "server", ".next/cache", ".github", ".husky", "tests", "docs"
+          if (Test-Path "node_modules") {
+            Get-ChildItem -Path "node_modules" -Recurse -Include "*.map","*.d.ts" -ErrorAction SilentlyContinue |
+              Remove-Item -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Preparar ambiente standalone
         shell: pwsh
