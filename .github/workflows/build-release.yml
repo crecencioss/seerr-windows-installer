@@ -54,7 +54,8 @@ jobs:
           pnpm prune --prod
 
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
-            ".git", "src", "server", ".next\cache", ".next\types", ".github", ".husky", "tests", "docs", "node_modules\.cache"
+            ".git", "src", "server", ".next\cache", ".next\types", ".github", ".husky",
+            "tests", "docs", "node_modules\.cache", "node_modules\.pnpm"
 
           if (Test-Path "node_modules") {
             Get-ChildItem -Path "node_modules" -Recurse -Include "*.map","*.d.ts" -ErrorAction SilentlyContinue |
